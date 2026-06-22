@@ -8,7 +8,7 @@
  *
  * Pin allocation (post-synchronization):
  *   ui_in[1:0] = scale_sel (00=pentatonic, 01=minor7, 10=blues, 11=fallback)
- *   ui_in[3:2] = tempo_sel (00=~2Hz, 01=~5Hz, 10=~10Hz, 11=~20Hz)
+ *   ui_in[3:2] = tempo_sel (00=~0.25Hz, 01=~0.5Hz, 10=~1Hz, 11=~2Hz)
  *   ui_in[5:4] = waveform_bass (00/11=square, 01=triangle, 10=sawtooth)
  *   ui_in[7:6] = waveform_melody (00/11=square, 01=triangle, 10=sawtooth)
  *   uo_out[3:0] = 4-bit DAC output (registered)
@@ -32,11 +32,11 @@
 module tt_um_d5smith_mfa #(
     // Divisor overrides for testing. Default values are for 25 MHz operation.
     // Tests can instantiate with small values to exercise the full pipeline quickly.
-    parameter SAMPLE_DIV = 1562,       // 25 MHz / 16 kHz
-    parameter TEMPO_SLOW = 12_500_000, // ~2 Hz
-    parameter TEMPO_MED  = 5_000_000,  // ~5 Hz
-    parameter TEMPO_FAST = 2_500_000,  // ~10 Hz
-    parameter TEMPO_VFAST = 1_250_000  // ~20 Hz
+    parameter SAMPLE_DIV = 1562,        // 25 MHz / 16 kHz
+    parameter TEMPO_SLOW = 100_000_000, // ~0.25 Hz
+    parameter TEMPO_MED  = 50_000_000,  // ~0.5 Hz
+    parameter TEMPO_FAST = 25_000_000,  // ~1 Hz
+    parameter TEMPO_VFAST = 12_500_000  // ~2 Hz
 )(
     input  wire [7:0] ui_in,
     output wire [7:0] uo_out,
@@ -96,14 +96,16 @@ module tt_um_d5smith_mfa #(
     // =========================================================
     // Tempo → Divisor lookup
     // At 25 MHz system clock:
-    //   00 = ~2 Hz:  divisor = 12,500,000
-    //   01 = ~5 Hz:  divisor = 5,000,000
-    //   10 = ~10 Hz: divisor = 2,500,000
-    //   11 = ~20 Hz: divisor = 1,250,000
+    //   00 = ~0.25 Hz: divisor = 100,000,000
+    //   01 = ~0.5 Hz:  divisor = 50,000,000
+    //   10 = ~1 Hz:    divisor = 25,000,000
+    //   11 = ~2 Hz:    divisor = 12,500,000
     // Bass uses the selected tempo. Melody runs 2x faster.
     // =========================================================
-    reg [23:0] bass_divisor;
-    reg [23:0] melody_divisor;
+    localparam TEMPO_DIV_WIDTH = 27;  // 100,000,000 cycles needs 27 bits
+
+    reg [TEMPO_DIV_WIDTH-1:0] bass_divisor;
+    reg [TEMPO_DIV_WIDTH-1:0] melody_divisor;
 
     always @(*) begin
         case (tempo_sel)
@@ -135,7 +137,7 @@ module tt_um_d5smith_mfa #(
     wire comp_tick_melody;
     wire sample_tick;
 
-    clock_divider #(.WIDTH(24)) clk_div_bass (
+    clock_divider #(.WIDTH(TEMPO_DIV_WIDTH)) clk_div_bass (
         .clk     (clk),
         .rst_n   (rst_n),
         .ena     (ena),
@@ -143,7 +145,7 @@ module tt_um_d5smith_mfa #(
         .tick    (comp_tick_bass)
     );
 
-    clock_divider #(.WIDTH(24)) clk_div_melody (
+    clock_divider #(.WIDTH(TEMPO_DIV_WIDTH)) clk_div_melody (
         .clk     (clk),
         .rst_n   (rst_n),
         .ena     (ena),

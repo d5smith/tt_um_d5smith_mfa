@@ -155,7 +155,7 @@ async def test_deterministic_reset(dut):
     """Same sequence should appear after reset, proving determinism.
 
     Skipped under gate-level testing: the synthesized netlist uses production
-    divisors (sample tick every 1562 cycles, composition tick every 1.25M+
+    divisors (sample tick every 1562 cycles, composition tick every 6.25M+
     cycles) so 500-cycle observation windows aren't enough to see activity.
     Determinism is still verified at RTL where parameters shrink the divisors.
     """
